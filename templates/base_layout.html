@@ -27,14 +27,7 @@
     <title>{{ title }} - Debt and dough</title>
   </head>
   <body class="body">
-    {% with messages = get_flashed_messages(with_categories=true) %} {% if
-    messages %}
-    <div class="my-3 mx-3">
-      {% for category, message in messages %}
-      <div class="alert alert-{{ category }}">{{ message }}</div>
-      {% endfor %}
-    </div>
-    {% endif %} {% endwith %} {% block content %} {% endblock %}
+    {% block content %} {% endblock %}
 
     <script
       src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"

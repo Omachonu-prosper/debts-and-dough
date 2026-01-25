@@ -15,6 +15,7 @@ app.secret_key = os.getenv('APP_SECRET_KEY')
 app.config["MONGO_URI"] = os.getenv('MONGO_URI')
 bcrypt = Bcrypt(app) 
 mongo = PyMongo(app)
+app.jinja_env.globals.update(format=format)
 
 # Database collections
 users = mongo.db.Users
@@ -47,6 +48,7 @@ def signup_page():
             'debts_display': '0.00',
             'dough': 0.0,
             'dough_display': '0.00',
+            'savings': [],
             'transactions': [],
             'created_at': timestamp(),
             'last_login': timestamp()
@@ -148,6 +150,11 @@ def home_page():
         'labels': dough_labels,
         'values': dough_values
     }
+
+    # Calculate total savings for display
+    savings_list = user.get('savings', [])
+    total_savings = sum(goal.get('current_amount', 0) for goal in savings_list)
+    user['total_savings_display'] = format(total_savings, ',.2f')
 
     return render_template('index.html', title='Home page', user=user, 
                            debt_chart_data=debt_chart_data, 
@@ -295,6 +302,100 @@ def dough_page():
     
     user['transactions'] = user.get('transactions', [])[::-1]
     return render_template('dough.html', title='Dough', user=user)
+
+
+@app.route('/savings', methods=['GET', 'POST'])
+def savings_page():
+    user_id = session.get('user_id')
+    if not user_id:
+        return redirect(url_for('login_page'))
+    
+    user = users.find_one({'user_id': user_id}, {'_id': 0})
+    if not user:
+        session.pop('user_id')
+        return redirect(url_for('login_page'))
+    
+    if request.method == 'POST':
+        action = request.form.get('action')
+        
+        if action == 'add_goal':
+            goal_name = request.form.get('goal_name')
+            target_amount_raw = request.form.get('target_amount', '0')
+            target_amount = float(target_amount_raw) if target_amount_raw and target_amount_raw.strip() else 0.0
+            
+            if goal_name:
+                goal_id = str(uuid4().hex)
+                new_goal = {
+                    'goal_id': goal_id,
+                    'name': goal_name,
+                    'target_amount': target_amount,
+                    'current_amount': 0.0,
+                    'current_amount_display': '0.00',
+                    'created_at': timestamp()
+                }
+                users.update_one(
+                    {'user_id': user_id},
+                    {
+                        '$push': {
+                            'savings': new_goal,
+                            'transactions': {
+                                'type': 'savings',
+                                'description': f"Created savings goal: {goal_name}",
+                                'amount': 0.0,
+                                'amount_display': '0.00',
+                                'goal_id': goal_id,
+                                'created_at': timestamp()
+                            }
+                        }
+                    }
+                )
+                flash(f"Savings goal '{goal_name}' created!", "success")
+        
+        elif action == 'update_funds':
+            goal_id = request.form.get('goal_id')
+            amount = float(request.form.get('amount', 0))
+            update_type = request.form.get('update_type') # 'deposit' or 'withdraw'
+            
+            if goal_id and amount > 0:
+                savings = user.get('savings', [])
+                goal = next((g for g in savings if g['goal_id'] == goal_id), None)
+                
+                if goal:
+                    if update_type == 'withdraw' and goal['current_amount'] < amount:
+                        flash("Insufficient funds in this savings goal", "danger")
+                    else:
+                        inc_amount = amount if update_type == 'deposit' else -amount
+                        new_total = goal['current_amount'] + inc_amount
+                        
+                        description = f"{'Deposited into' if update_type == 'deposit' else 'Withdrew from'} {goal['name']}"
+                        
+                        users.update_one(
+                            {'user_id': user_id, 'savings.goal_id': goal_id},
+                            {
+                                '$inc': {'savings.$.current_amount': inc_amount},
+                                '$set': {'savings.$.current_amount_display': format(new_total, ',.2f')},
+                                '$push': {
+                                    'transactions': {
+                                        'type': 'savings',
+                                        'description': description,
+                                        'amount': amount,
+                                        'amount_display': format(amount, ',.2f'),
+                                        'goal_id': goal_id,
+                                        'created_at': timestamp()
+                                    }
+                                }
+                            }
+                        )
+                        flash(f"Successfully {update_type}ed ₦{format(amount, ',.2f')}", "success")
+
+        return redirect(url_for('savings_page'))
+
+    # Calculate total savings for display
+    savings_list = user.get('savings', [])
+    total_savings = sum(goal.get('current_amount', 0) for goal in savings_list)
+    user['total_savings_display'] = format(total_savings, ',.2f')
+    
+    return render_template('savings.html', title='Savings', user=user, savings=savings_list)
 
 
 if __name__ == '__main__':

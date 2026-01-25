@@ -19,11 +19,15 @@
 				<li class="d-flex align-items-center justify-content-between bg-white rounded shadow-sm p-3 mb-3">
 					<div class="d-flex align-items-center">
 						{% if transaction.get('type') == 'debt' %}
-							<div class="rounded-circle bg-danger-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+							<div class="rounded-circle transaction-icon bg-danger-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
 								<i class="fa-solid fa-arrow-down text-danger"></i>
 							</div>
+						{% elif transaction.get('type') == 'savings' %}
+							<div class="rounded-circle transaction-icon bg-primary-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+								<i class="fa-solid fa-piggy-bank text-primary"></i>
+							</div>
 						{% else %}
-							<div class="rounded-circle bg-success-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+							<div class="rounded-circle transaction-icon bg-success-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
 								<i class="fa-solid fa-arrow-up text-success"></i>
 							</div>
 						{% endif %}
@@ -34,6 +38,12 @@
 					</div>
 					{% if transaction.get('type') == 'debt' %}
 						<p class="fw-bold text-danger mb-0">-₦{{ transaction.get('amount_display') }}</p>
+					{% elif transaction.get('type') == 'savings' %}
+						{% if 'Withdrew' in transaction.get('description') %}
+							<p class="fw-bold text-danger mb-0">-₦{{ transaction.get('amount_display') }}</p>
+						{% else %}
+							<p class="fw-bold text-success mb-0">+₦{{ transaction.get('amount_display') }}</p>
+						{% endif %}
 					{% else %}
 						<p class="fw-bold text-success mb-0">+₦{{ transaction.get('amount_display') }}</p>
 					{% endif %}

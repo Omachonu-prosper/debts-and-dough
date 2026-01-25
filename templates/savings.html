@@ -1,0 +1,191 @@
+{% extends "page_layout.html" %} {% block main_content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h1 class="h3 mb-0">Savings Goals</h1>
+  <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addGoalModal">
+    <i class="fa-solid fa-plus me-2"></i>New Goal
+  </button>
+</div>
+
+<section class="card text-white bg-primary shadow-sm mb-4">
+  <div class="card-body">
+    <h5 class="card-title">Total Savings</h5>
+    <p class="card-text fs-4">₦{{user.get('total_savings_display', '0.00')}}</p>
+  </div>
+</section>
+
+<div class="row">
+  {% if not savings %}
+  <div class="col-12 text-center py-5">
+    <div class="text-muted mb-3">
+      <i class="fa-solid fa-piggy-bank fa-4x mb-3"></i>
+      <p class="fs-5">You haven't added any savings goals yet.</p>
+    </div>
+    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#addGoalModal">
+      Create your first goal
+    </button>
+  </div>
+  {% endif %}
+
+  {% for goal in savings %}
+  <div class="col-md-6 col-lg-4 mb-4">
+    <div class="card shadow-sm h-100 goal-card">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <h5 class="card-title text-primary mb-0">{{ goal.name }}</h5>
+          <span class="badge bg-light text-dark">
+            Created: {{ goal.created_at.split(' ')[0] }}
+          </span>
+        </div>
+        
+        <div class="mb-4">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted small">Progress</span>
+            <span class="text-primary fw-bold">₦{{ goal.current_amount_display }}</span>
+          </div>
+          {% if goal.target_amount > 0 %}
+            {% set progress = (goal.current_amount / goal.target_amount * 100) | round(1) %}
+            {% if progress > 100 %}{% set progress = 100 %}{% endif %}
+            <div class="progress" style="height: 10px;">
+              <div class="progress-bar bg-success" role="progressbar" style="width: {{ progress }}%" 
+                   aria-valuenow="{{ progress }}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <div class="d-flex justify-content-between mt-1">
+              <span class="text-muted smallest">{{ progress }}% complete</span>
+              <span class="text-muted smallest">Target: ₦{{ format(goal.target_amount, ',.2f') }}</span>
+            </div>
+          {% else %}
+            <div class="progress" style="height: 10px;">
+              <div class="progress-bar bg-info" role="progressbar" style="width: 100%" 
+                   aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <p class="text-muted smallest mt-1">No target set</p>
+          {% endif %}
+        </div>
+
+        <div class="mt-auto pt-3 border-top d-flex gap-2">
+          <button class="btn btn-sm btn-outline-success flex-grow-1" 
+                  data-bs-toggle="modal" data-bs-target="#updateFundsModal" 
+                  data-goal-id="{{ goal.goal_id }}" 
+                  data-goal-name="{{ goal.name }}"
+                  data-action-type="deposit">
+            Deposit
+          </button>
+          <button class="btn btn-sm btn-outline-danger flex-grow-1" 
+                  data-bs-toggle="modal" data-bs-target="#updateFundsModal" 
+                  data-goal-id="{{ goal.goal_id }}" 
+                  data-goal-name="{{ goal.name }}"
+                  data-action-type="withdraw">
+            Withdraw
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Add Goal Modal -->
+<div class="modal fade" id="addGoalModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">New Savings Goal</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form action="{{ url_for('savings_page') }}" method="post">
+        <input type="hidden" name="action" value="add_goal">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Goal Name</label>
+            <input type="text" name="goal_name" class="form-control" placeholder="e.g. New Laptop, Vacation" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Target Amount (Optional)</label>
+            <input type="number" name="target_amount" class="form-control" placeholder="0.00" step="0.01">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Update Funds Modal -->
+<div class="modal fade" id="updateFundsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="updateFundsTitle">Update Funds</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form action="{{ url_for('savings_page') }}" method="post">
+        <input type="hidden" name="action" value="update_funds">
+        <input type="hidden" name="goal_id" id="modalGoalId">
+        <input type="hidden" name="update_type" id="modalUpdateType">
+        <div class="modal-body">
+          <p class="mb-3">Goal: <span id="modalGoalName" class="fw-bold"></span></p>
+          <div class="mb-3">
+            <label class="form-label">Amount</label>
+            <input type="number" name="amount" class="form-control" placeholder="0.00" step="0.01" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn id-submit-btn">Confirm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const updateModal = document.getElementById('updateFundsModal');
+    if (updateModal) {
+      updateModal.addEventListener('show.bs.modal', function(event) {
+        const button = event.relatedTarget;
+        const goalId = button.getAttribute('data-goal-id');
+        const goalName = button.getAttribute('data-goal-name');
+        const actionType = button.getAttribute('data-action-type');
+        
+        const titleEl = document.getElementById('updateFundsTitle');
+        const goalNameEl = document.getElementById('modalGoalName');
+        const goalIdInput = document.getElementById('modalGoalId');
+        const updateTypeInput = document.getElementById('modalUpdateType');
+        const submitBtn = updateModal.querySelector('.id-submit-btn');
+
+        goalIdInput.value = goalId;
+        updateTypeInput.value = actionType;
+        goalNameEl.textContent = goalName;
+        
+        if (actionType === 'deposit') {
+          titleEl.textContent = 'Deposit Funds';
+          submitBtn.textContent = 'Deposit';
+          submitBtn.className = 'btn id-submit-btn btn-success';
+        } else {
+          titleEl.textContent = 'Withdraw Funds';
+          submitBtn.textContent = 'Withdraw';
+          submitBtn.className = 'btn id-submit-btn btn-danger';
+        }
+      });
+    }
+  });
+</script>
+
+<style>
+  .smallest {
+    font-size: 0.75rem;
+  }
+  .goal-card {
+    transition: transform 0.2s;
+  }
+  .goal-card:hover {
+    transform: translateY(-5px);
+  }
+</style>
+
+{% endblock %}

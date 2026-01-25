@@ -4,100 +4,111 @@
   <h1 class="h3 mb-0">Welcome, {{user.get('username', '')}}!</h1>
 </div>
 
-<section class="d-flex justify-content-between mb-4">
-  <a href="{{ url_for('debts_page') }}" class="text-decoration-none w-50 me-2">
-    <div class="card text-white bg-danger shadow-sm">
-      <div class="card-body">
-        <h5 class="card-title">Debts <i class="fa-solid fa-arrow-up"></i></h5>
-        <p class="card-text fs-4">₦{{user.get('debts_display', '0.00')}}</p>
+<section class="row mb-4">
+  <div class="col-md-4 mb-3">
+    <a href="{{ url_for('debts_page') }}" class="text-decoration-none">
+      <div class="card text-white bg-danger shadow-sm h-100">
+        <div class="card-body">
+          <h5 class="card-title">Debts <i class="fa-solid fa-arrow-up"></i></h5>
+          <p class="card-text fs-4">₦{{user.get('debts_display', '0.00')}}</p>
+        </div>
       </div>
-    </div>
-  </a>
-
-  <a href="{{ url_for('dough_page') }}" class="text-decoration-none w-50 ms-2">
-    <div class="card text-white bg-success shadow-sm">
-      <div class="card-body">
-        <h5 class="card-title">Dough <i class="fa-solid fa-arrow-down"></i></h5>
-        <p class="card-text fs-4">₦{{user.get('dough_display', '0.00')}}</p>
-      </div>
-    </div>
-  </a>
-</section>
-
-<section class="row mt-4">
-  <div class="col-md-6">
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <div id="debtChart" style="height: 400px"></div>
-      </div>
-    </div>
+    </a>
   </div>
-  <div class="col-md-6">
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <div id="doughChart" style="height: 400px"></div>
+
+  <div class="col-md-4 mb-3">
+    <a href="{{ url_for('dough_page') }}" class="text-decoration-none">
+      <div class="card text-white bg-success shadow-sm h-100">
+        <div class="card-body">
+          <h5 class="card-title">Dough <i class="fa-solid fa-arrow-down"></i></h5>
+          <p class="card-text fs-4">₦{{user.get('dough_display', '0.00')}}</p>
+        </div>
       </div>
-    </div>
+    </a>
+  </div>
+
+  <div class="col-md-4 mb-3">
+    <a href="{{ url_for('savings_page') }}" class="text-decoration-none">
+      <div class="card text-white bg-primary shadow-sm h-100">
+        <div class="card-body">
+          <h5 class="card-title">Savings <i class="fa-solid fa-piggy-bank"></i></h5>
+          <p class="card-text fs-4">₦{{user.get('total_savings_display', '0.00')}}</p>
+        </div>
+      </div>
+    </a>
   </div>
 </section>
 
-<script>
-  // Chart data will be populated by Flask
-  const debtData = {{ debt_chart_data | tojson }};
-  const doughData = {{ dough_chart_data | tojson }};
-  const formattedDebtData = debtData.labels.map((label, index) => {
-    return [new Date(label).getTime(), debtData.values[index]];
-  });
-  const formattedDoughData = doughData.labels.map((label, index) => {
-    return [new Date(label).getTime(), doughData.values[index]];
-  });
+<div class="mt-5">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h4 mb-0">Individual Savings Goals</h2>
+    <a href="{{ url_for('savings_page') }}" class="btn btn-sm btn-outline-primary">Manage Savings</a>
+  </div>
 
-  // Render Dough Chart
-  var chartOptions = (chartName, chartData) => {
-    return {
-      series: [{
-        name: chartName,
-        data: chartData
-      }],
-      chart: {
-        height: 350,
-        type: 'line',
-        zoom: {
-          enabled: true,
-          type: 'x',
-          autoScaleYaxis: true
-        },
-        toolbar: {
-          autoSelected: 'pan',
-          show: true,
-          tools: {
-            pan: true,
-            zoom: true,
-            reset: true,
-            zoomin: true,
-            zoomout: true
-          }
-        }
-      },
-      xaxis: {
-        type: 'datetime',
-        range: 365 * 24 * 60 * 60 * 1000 // 7 days in ms
-      },
-      tooltip: {
-        y: {
-          formatter: function (val) {
-            return "₦ " + val;
-          }
-        }
-      }
-    };
+  <div class="row">
+    {% set savings = user.get('savings', []) %}
+    {% if not savings %}
+    <div class="col-12">
+      <div class="card shadow-sm border-0 bg-light py-5">
+        <div class="card-body text-center">
+          <i class="fa-solid fa-piggy-bank fa-3x text-muted mb-3"></i>
+          <p class="text-muted mb-0">No savings goals created yet.</p>
+          <a href="{{ url_for('savings_page') }}" class="btn btn-primary mt-3">Create First Goal</a>
+        </div>
+      </div>
+    </div>
+    {% else %}
+      {% for goal in savings %}
+      <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card shadow-sm h-100 goal-card">
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <h5 class="card-title text-primary mb-0 fs-5">{{ goal.name }}</h5>
+            </div>
+            
+            <div class="mb-2">
+              <div class="d-flex justify-content-between mb-1">
+                <span class="text-muted small">Current Savings</span>
+                <span class="text-primary fw-bold">₦{{ goal.current_amount_display }}</span>
+              </div>
+              {% if goal.target_amount > 0 %}
+                {% set progress = (goal.current_amount / goal.target_amount * 100) | round(1) %}
+                {% if progress > 100 %}{% set progress = 100 %}{% endif %}
+                <div class="progress" style="height: 8px;">
+                  <div class="progress-bar bg-success" role="progressbar" style="width: {{ progress }}%" 
+                       aria-valuenow="{{ progress }}" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+                <div class="d-flex justify-content-between mt-1">
+                  <span class="text-muted smallest">{{ progress }}% complete</span>
+                  <span class="text-muted smallest">Target: ₦{{ format(goal.target_amount, ',.2f') }}</span>
+                </div>
+              {% else %}
+                <div class="progress" style="height: 8px;">
+                  <div class="progress-bar bg-info" role="progressbar" style="width: 100%" 
+                       aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+                <p class="text-muted smallest mt-1">No target set</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+</div>
+
+<style>
+  .smallest {
+    font-size: 0.7rem;
   }
-
-  var debtChart = new ApexCharts(document.querySelector("#debtChart"), chartOptions("Debts", formattedDebtData));
-  debtChart.render();
-
-  var doughChart = new ApexCharts(document.querySelector("#doughChart"), chartOptions("Dough", formattedDoughData));
-  doughChart.render();
-</script>
+  .goal-card {
+    transition: transform 0.2s;
+    border: 1px solid rgba(0,0,0,0.05);
+  }
+  .goal-card:hover {
+    transform: translateY(-3px);
+  }
+</style>
 
 {% endblock %}
