@@ -159,9 +159,13 @@ def home_page():
     total_savings = sum(goal.get('current_amount', 0) for goal in savings_list)
     user['total_savings_display'] = format(total_savings, ',.2f')
 
-    return render_template('index.html', title='Home page', user=user, 
-                           debt_chart_data=debt_chart_data, 
-                           dough_chart_data=dough_chart_data)
+    # Dough breakdown by category, Spendable Funds first
+    dough_categories = sorted(ensure_dough_categories(user), key=lambda c: not c.get('is_default'))
+
+    return render_template('index.html', title='Home page', user=user,
+                           debt_chart_data=debt_chart_data,
+                           dough_chart_data=dough_chart_data,
+                           dough_categories=dough_categories)
 
 
 @app.route('/tracking-history')

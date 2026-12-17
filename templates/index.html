@@ -4,7 +4,7 @@
   <h1 class="h3 mb-0">Welcome, {{user.get('username', '')}}!</h1>
 </div>
 
-<section class="row mb-4">
+<section class="row mb-4 align-items-start">
   <div class="col-md-4 mb-3">
     <a href="{{ url_for('debts_page') }}" class="text-decoration-none">
       <div class="card text-white bg-danger shadow-sm h-100">
@@ -17,14 +17,36 @@
   </div>
 
   <div class="col-md-4 mb-3">
-    <a href="{{ url_for('dough_page') }}" class="text-decoration-none">
-      <div class="card text-white bg-success shadow-sm h-100">
-        <div class="card-body">
-          <h5 class="card-title">Dough <i class="fa-solid fa-arrow-down"></i></h5>
-          <p class="card-text fs-4">₦{{user.get('dough_display', '0.00')}}</p>
+    <div class="card text-white bg-success shadow-sm h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <a href="{{ url_for('dough_page') }}" class="text-reset text-decoration-none flex-grow-1">
+            <h5 class="card-title">Dough <i class="fa-solid fa-arrow-down"></i></h5>
+            <p class="card-text fs-4 mb-0">₦{{user.get('dough_display', '0.00')}}</p>
+          </a>
+          <button type="button" class="btn btn-sm text-reset border-0 shadow-none dough-breakdown-toggle collapsed"
+                  data-bs-toggle="collapse" data-bs-target="#doughBreakdown"
+                  aria-expanded="false" aria-controls="doughBreakdown" title="Show allocations">
+            <i class="fa-solid fa-chevron-down"></i>
+          </button>
+        </div>
+        <div class="collapse" id="doughBreakdown">
+          <ul class="list-unstyled mb-0 mt-3 pt-2 border-top border-success small">
+            {% for category in dough_categories %}
+              <li class="d-flex justify-content-between py-1">
+                <span>
+                  <i class="fa-solid {% if category.is_default %}fa-wallet{% else %}fa-tag{% endif %} me-2"></i>{{ category.name }}
+                </span>
+                <span class="fw-bold">₦{{ format(category.amount, ',.2f') }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+          {% if dough_categories|length < 2 %}
+            <a href="{{ url_for('dough_page') }}" class="d-block text-reset small mt-2">Create a category to set funds aside</a>
+          {% endif %}
         </div>
       </div>
-    </a>
+    </div>
   </div>
 
   <div class="col-md-4 mb-3">
