@@ -48,6 +48,9 @@ def signup_page():
             'debts_display': '0.00',
             'dough': 0.0,
             'dough_display': '0.00',
+            'dough_categories': [new_dough_category(
+                'Spendable Funds', category_id=SPENDABLE_CATEGORY_ID, is_default=True
+            )],
             'savings': [],
             'transactions': [],
             'created_at': timestamp(),
@@ -240,68 +243,229 @@ def debts_page():
     return render_template('debts.html', title='Debts', user=user)
 
 
+SPENDABLE_CATEGORY_ID = 'spendable'
+
+
+def new_dough_category(name, category_id=None, amount=0.0, is_default=False):
+    return {
+        'category_id': category_id or str(uuid4().hex),
+        'name': name,
+        'amount': amount,
+        'is_default': is_default,
+        'created_at': timestamp()
+    }
+
+
+def ensure_dough_categories(user):
+    """Return the user's dough categories, creating the default
+    'Spendable Funds' category (holding the existing dough balance)
+    for users created before categories existed."""
+    categories = user.get('dough_categories')
+    if categories:
+        return categories
+
+    spendable = new_dough_category(
+        'Spendable Funds',
+        category_id=SPENDABLE_CATEGORY_ID,
+        amount=float(user.get('dough', 0.0)),
+        is_default=True
+    )
+    users.update_one(
+        {'user_id': user['user_id'], 'dough_categories': {'$exists': False}},
+        {'$set': {'dough_categories': [spendable]}}
+    )
+    return [spendable]
+
+
+def parse_amount(raw):
+    """Parse a positive money amount rounded to 2 decimal places, or None."""
+    try:
+        amount = round(float(raw), 2)
+    except (TypeError, ValueError):
+        return None
+    return amount if amount > 0 else None
+
+
+def sync_dough_total(user_id):
+    """Recompute the total dough (sum of all categories) and its display string."""
+    user = users.find_one({'user_id': user_id}, {'dough_categories': 1})
+    total = round(sum(c.get('amount', 0.0) for c in user.get('dough_categories', [])), 2)
+    users.update_one(
+        {'user_id': user_id},
+        {'$set': {'dough': total, 'dough_display': format(total, ',.2f')}}
+    )
+
+
 @app.route('/dough', methods=['GET', 'POST'])
 def dough_page():
     user_id = session.get('user_id')
     if not user_id:
         return redirect(url_for('login_page'))
-    
+
     user = users.find_one({'user_id': user_id}, {'_id': 0})
     if not user:
         session.pop('user_id')
         return redirect(url_for('login_page'))
-    
-    if request.method == 'POST':
-        increase_dough = request.form.get('increase_dough')
-        reduce_dough = request.form.get('reduce_dough')
 
-        if increase_dough:
-            # create_transaction_debt(increase_dough, 'increase_dough', users)
-            increase_dough = float(increase_dough)
-            dough = user.get('dough') + increase_dough
-            users.update_one(
-                {'user_id': user_id},
-                {'$push': {
-                    'transactions': {
-                        'type': 'dough',
-                        'description': 'Increased Dough',
-                        'amount': increase_dough,
-                        'amount_display': format(increase_dough, ',.2f'),
+    categories = ensure_dough_categories(user)
+    categories_by_id = {c['category_id']: c for c in categories}
+
+    if request.method == 'POST':
+        action = request.form.get('action')
+
+        if action == 'add_category':
+            name = (request.form.get('category_name') or '').strip()
+            if not name:
+                flash("Category name is required", "danger")
+            elif any(c['name'].lower() == name.lower() for c in categories):
+                flash(f"A category named '{name}' already exists", "warning")
+            else:
+                category = new_dough_category(name)
+                users.update_one(
+                    {'user_id': user_id},
+                    {'$push': {
+                        'dough_categories': category,
+                        'transactions': {
+                            'type': 'dough_category',
+                            'description': f"Created dough category: {name}",
+                            'amount': 0.0,
+                            'amount_display': '0.00',
+                            'category_id': category['category_id'],
+                            'category_name': name,
+                            'created_at': timestamp()
+                        }
+                    }}
+                )
+                flash(f"Category '{name}' created", "success")
+
+        elif action in ('increase', 'reduce'):
+            amount = parse_amount(request.form.get('amount'))
+            category = categories_by_id.get(request.form.get('category_id'))
+
+            if amount is None:
+                flash("Enter an amount greater than zero", "danger")
+            elif not category:
+                flash("Choose a valid category", "danger")
+            else:
+                category_id = category['category_id']
+                transaction = {
+                    'type': 'dough',
+                    'description': 'Increased Dough' if action == 'increase' else 'Reduced Dough',
+                    'amount': amount,
+                    'amount_display': format(amount, ',.2f'),
+                    'category_id': category_id,
+                    'category_name': category['name'],
+                    'created_at': timestamp()
+                }
+                if action == 'increase':
+                    result = users.update_one(
+                        {'user_id': user_id, 'dough_categories.category_id': category_id},
+                        {'$inc': {'dough_categories.$.amount': amount},
+                         '$push': {'transactions': transaction}}
+                    )
+                else:
+                    # Only succeeds if the category holds enough funds
+                    result = users.update_one(
+                        {'user_id': user_id,
+                         'dough_categories': {'$elemMatch': {
+                             'category_id': category_id, 'amount': {'$gte': amount}}}},
+                        {'$inc': {'dough_categories.$.amount': -amount},
+                         '$push': {'transactions': transaction}}
+                    )
+
+                if result.modified_count:
+                    sync_dough_total(user_id)
+                    verb = 'Added' if action == 'increase' else 'Removed'
+                    prep = 'to' if action == 'increase' else 'from'
+                    flash(f"{verb} ₦{format(amount, ',.2f')} {prep} {category['name']}", "success")
+                else:
+                    flash(f"Insufficient funds in {category['name']}", "danger")
+
+        elif action == 'transfer':
+            amount = parse_amount(request.form.get('amount'))
+            source = categories_by_id.get(request.form.get('from_category_id'))
+            target = categories_by_id.get(request.form.get('to_category_id'))
+
+            if amount is None:
+                flash("Enter an amount greater than zero", "danger")
+            elif not source or not target:
+                flash("Choose valid categories", "danger")
+            elif source['category_id'] == target['category_id']:
+                flash("Choose two different categories", "warning")
+            else:
+                result = users.update_one(
+                    {'user_id': user_id,
+                     'dough_categories': {'$elemMatch': {
+                         'category_id': source['category_id'], 'amount': {'$gte': amount}}}},
+                    {'$inc': {
+                        'dough_categories.$[src].amount': -amount,
+                        'dough_categories.$[dst].amount': amount,
+                    },
+                    '$push': {'transactions': {
+                        'type': 'dough_transfer',
+                        'description': f"Moved dough from {source['name']} to {target['name']}",
+                        'amount': amount,
+                        'amount_display': format(amount, ',.2f'),
+                        'from_category_id': source['category_id'],
+                        'to_category_id': target['category_id'],
                         'created_at': timestamp()
-                    }
-                },
-                '$inc': {
-                    'dough': increase_dough,
-                },
-                '$set': {
-                    'dough_display': format(dough, ',.2f')
-                }}
-            )
-        elif reduce_dough:
-            reduce_dough = float(reduce_dough)
-            dough_display = user.get('dough') - reduce_dough
-            users.update_one(
-                {'user_id': user_id},
-                {'$push': {
-                    'transactions': {
-                        'type': 'dough',
-                        'description': 'Reduced Dough',
-                        'amount': reduce_dough,
-                        'amount_display': format(reduce_dough, ',.2f'),
-                        'created_at': timestamp()
-                    }
-                },
-                '$inc': {
-                    'dough': - reduce_dough,
-                },
-                '$set': {
-                    'dough_display': format(dough_display, ',.2f')
-                }}
-            )
+                    }}},
+                    array_filters=[
+                        {'src.category_id': source['category_id']},
+                        {'dst.category_id': target['category_id']},
+                    ]
+                )
+                if result.modified_count:
+                    flash(f"Moved ₦{format(amount, ',.2f')} from {source['name']} to {target['name']}", "success")
+                else:
+                    flash(f"Insufficient funds in {source['name']}", "danger")
+
+        elif action == 'delete_category':
+            category = categories_by_id.get(request.form.get('category_id'))
+            if not category:
+                flash("Category not found", "danger")
+            elif category.get('is_default'):
+                flash("Spendable Funds can't be deleted", "warning")
+            else:
+                # Pull the category and fold whatever it held back into Spendable Funds
+                current = next(
+                    (c for c in users.find_one({'user_id': user_id}, {'dough_categories': 1})['dough_categories']
+                     if c['category_id'] == category['category_id']),
+                    None
+                )
+                if current:
+                    leftover = round(current.get('amount', 0.0), 2)
+                    users.update_one(
+                        {'user_id': user_id, 'dough_categories.category_id': SPENDABLE_CATEGORY_ID},
+                        {'$inc': {'dough_categories.$.amount': leftover},
+                         '$push': {'transactions': {
+                             'type': 'dough_category',
+                             'description': f"Deleted dough category: {category['name']}"
+                                            + (" (balance moved to Spendable Funds)" if leftover else ""),
+                             'amount': leftover,
+                             'amount_display': format(leftover, ',.2f'),
+                             'category_id': category['category_id'],
+                             'category_name': category['name'],
+                             'created_at': timestamp()
+                         }}}
+                    )
+                    users.update_one(
+                        {'user_id': user_id},
+                        {'$pull': {'dough_categories': {'category_id': category['category_id']}}}
+                    )
+                    sync_dough_total(user_id)
+                    flash(f"Category '{category['name']}' deleted", "success")
+
         return redirect(url_for('dough_page'))
-    
+
+    # Spendable Funds first, then the rest in creation order
+    categories = sorted(categories, key=lambda c: not c.get('is_default'))
+    spendable = sum(c['amount'] for c in categories if c.get('is_default'))
+    allocated = sum(c['amount'] for c in categories if not c.get('is_default'))
+    user['spendable_display'] = format(spendable, ',.2f')
+    user['allocated_display'] = format(allocated, ',.2f')
     user['transactions'] = user.get('transactions', [])[::-1]
-    return render_template('dough.html', title='Dough', user=user)
+    return render_template('dough.html', title='Dough', user=user, categories=categories)
 
 
 @app.route('/savings', methods=['GET', 'POST'])

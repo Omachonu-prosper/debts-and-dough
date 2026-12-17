@@ -22,6 +22,10 @@
 							<div class="rounded-circle transaction-icon bg-danger-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
 								<i class="fa-solid fa-arrow-down text-danger"></i>
 							</div>
+						{% elif transaction.get('type') in ('dough_transfer', 'dough_category') %}
+							<div class="rounded-circle transaction-icon bg-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+								<i class="fa-solid {% if transaction.get('type') == 'dough_transfer' %}fa-right-left{% else %}fa-tag{% endif %} text-secondary"></i>
+							</div>
 						{% elif transaction.get('type') == 'savings' %}
 							<div class="rounded-circle transaction-icon bg-primary-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
 								<i class="fa-solid fa-piggy-bank text-primary"></i>
@@ -33,10 +37,17 @@
 						{% endif %}
 						<div>
 							<p class="fw-bold mb-0">{{ transaction.get('description') }}</p>
+							{% if transaction.get('type') == 'dough' and transaction.get('category_name') %}
+								<small class="badge bg-light text-dark me-1">{{ transaction.get('category_name') }}</small>
+							{% endif %}
 							<small class="text-muted">{{ transaction.get('created_at') }}</small>
 						</div>
 					</div>
 					{% if transaction.get('type') == 'debt' %}
+						<p class="fw-bold text-danger mb-0">-₦{{ transaction.get('amount_display') }}</p>
+					{% elif transaction.get('type') in ('dough_transfer', 'dough_category') %}
+						<p class="fw-bold text-secondary mb-0">₦{{ transaction.get('amount_display') }}</p>
+					{% elif transaction.get('type') == 'dough' and transaction.get('description') == 'Reduced Dough' %}
 						<p class="fw-bold text-danger mb-0">-₦{{ transaction.get('amount_display') }}</p>
 					{% elif transaction.get('type') == 'savings' %}
 						{% if 'Withdrew' in transaction.get('description') %}

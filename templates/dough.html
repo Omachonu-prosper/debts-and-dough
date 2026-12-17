@@ -1,64 +1,199 @@
 {% extends "page_layout.html" %} {% block main_content %}
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
   <h1 class="h3 mb-0">Your Dough</h1>
-  <a href="{{ url_for('home_page') }}" class="btn btn-outline-secondary"
-    ><i class="fa-solid fa-arrow-left me-2"></i>Back to Dashboard</a
-  >
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+      <i class="fa-solid fa-plus me-2"></i>New Category
+    </button>
+    <a href="{{ url_for('home_page') }}" class="btn btn-outline-secondary"
+      ><i class="fa-solid fa-arrow-left me-2"></i>Back to Dashboard</a
+    >
+  </div>
 </div>
 
 <section class="card text-white bg-success shadow-sm mb-4">
   <div class="card-body">
     <h5 class="card-title">Your liquid assets</h5>
-    <p class="card-text fs-4">₦{{user.get('dough_display', '0.00')}}</p>
+    <p class="card-text fs-4 mb-2">₦{{user.get('dough_display', '0.00')}}</p>
+    <div class="d-flex flex-wrap gap-4 small">
+      <span><i class="fa-solid fa-wallet me-1"></i>Spendable: ₦{{ user.spendable_display }}</span>
+      <span><i class="fa-solid fa-lock me-1"></i>Allocated: ₦{{ user.allocated_display }}</span>
+    </div>
   </div>
 </section>
 
-<section class="row">
-  <div class="col-md-6 mb-4">
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <h5 class="card-title mb-3">Increase Dough</h5>
-        <form action="{{url_for('dough_page')}}" method="post">
-          <div class="mb-3">
-            <input
-              type="number"
-              inputmode="decimal"
-              pattern="[0-9]+(\.[0-9]{1,2})?"
-              class="form-control"
-              name="increase_dough"
-              placeholder="Amount"
-              required
-            />
-          </div>
-          <button type="submit" class="btn btn-success w-100">Add Dough</button>
-        </form>
+<h2 class="h5 mb-3">Categories</h2>
+<section class="row mb-2">
+  {% for category in categories %}
+  <div class="col-md-6 col-lg-4 mb-4">
+    <div class="card shadow-sm h-100 dough-category-card {% if category.is_default %}border-success{% endif %}">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <h5 class="card-title mb-0 {% if category.is_default %}text-success{% endif %}">
+            <i class="fa-solid {% if category.is_default %}fa-wallet{% else %}fa-tag{% endif %} me-2"></i>{{ category.name }}
+          </h5>
+          {% if category.is_default %}
+            <span class="badge bg-success">Spendable</span>
+          {% else %}
+            <form action="{{ url_for('dough_page') }}" method="post"
+                  onsubmit='return confirm({{ ("Delete " ~ category.name ~ "? Any remaining balance will move to Spendable Funds.")|tojson }});'>
+              <input type="hidden" name="action" value="delete_category">
+              <input type="hidden" name="category_id" value="{{ category.category_id }}">
+              <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Delete category">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </form>
+          {% endif %}
+        </div>
+        <p class="fs-4 fw-bold mb-3">₦{{ format(category.amount, ',.2f') }}</p>
+        <div class="mt-auto pt-3 border-top d-flex gap-2">
+          <button class="btn btn-sm btn-outline-success flex-grow-1"
+                  data-bs-toggle="modal" data-bs-target="#updateCategoryModal"
+                  data-category-id="{{ category.category_id }}"
+                  data-category-name="{{ category.name }}"
+                  data-action-type="increase">
+            Add
+          </button>
+          <button class="btn btn-sm btn-outline-danger flex-grow-1"
+                  data-bs-toggle="modal" data-bs-target="#updateCategoryModal"
+                  data-category-id="{{ category.category_id }}"
+                  data-category-name="{{ category.name }}"
+                  data-action-type="reduce">
+            Reduce
+          </button>
+        </div>
       </div>
     </div>
   </div>
-  <div class="col-md-6 mb-4">
-    <div class="card shadow-sm">
+  {% endfor %}
+</section>
+
+<section class="row">
+  <div class="col-lg-6 mb-4">
+    <div class="card shadow-sm h-100">
       <div class="card-body">
-        <h5 class="card-title mb-3">Reduce Dough</h5>
-        <form action="{{url_for('dough_page')}}" method="post">
-          <div class="mb-3">
-            <input
-              type="number"
-              inputmode="decimal"
-              pattern="[0-9]+(\.[0-9]{1,2})?"
-              class="form-control"
-              name="reduce_dough"
-              placeholder="Amount"
-              required
-            />
-          </div>
-          <button type="submit" class="btn btn-danger w-100">
-            Subtract Dough
+        <h5 class="card-title mb-3">Move Between Categories</h5>
+        {% if categories|length < 2 %}
+          <p class="text-muted mb-3">Create a category to start moving funds between them.</p>
+          <button type="button" class="btn btn-outline-success w-100" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+            New Category
           </button>
+        {% else %}
+        <form action="{{url_for('dough_page')}}" method="post">
+          <input type="hidden" name="action" value="transfer">
+          <input
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            min="0.01"
+            class="form-control mb-3"
+            name="amount"
+            placeholder="Amount"
+            required
+          />
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <select class="form-select" name="from_category_id" aria-label="From category">
+              {% for category in categories %}
+                <option value="{{ category.category_id }}" {% if loop.first %}selected{% endif %}>{{ category.name }}</option>
+              {% endfor %}
+            </select>
+            <i class="fa-solid fa-arrow-right text-muted"></i>
+            <select class="form-select" name="to_category_id" aria-label="To category">
+              {% for category in categories %}
+                <option value="{{ category.category_id }}" {% if loop.index == 2 %}selected{% endif %}>{{ category.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Move Dough</button>
         </form>
+        {% endif %}
       </div>
     </div>
   </div>
 </section>
+
+<!-- Add Category Modal -->
+<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">New Dough Category</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form action="{{ url_for('dough_page') }}" method="post">
+        <input type="hidden" name="action" value="add_category">
+        <div class="modal-body">
+          <label class="form-label">Category Name</label>
+          <input type="text" name="category_name" class="form-control" placeholder="e.g. Contract Funds, Rent" maxlength="60" required>
+          <div class="form-text">Funds in a category are set aside for that purpose and kept apart from your spendable funds.</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success">Create Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Reduce Category Funds Modal -->
+<div class="modal fade" id="updateCategoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="updateCategoryTitle">Update Funds</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form action="{{ url_for('dough_page') }}" method="post">
+        <input type="hidden" name="action" id="modalCategoryAction">
+        <input type="hidden" name="category_id" id="modalCategoryId">
+        <div class="modal-body">
+          <p class="mb-3">Category: <span id="modalCategoryName" class="fw-bold"></span></p>
+          <label class="form-label">Amount</label>
+          <input type="number" name="amount" class="form-control" placeholder="0.00" step="0.01" min="0.01" required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn category-submit-btn">Confirm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('updateCategoryModal');
+    modal.addEventListener('show.bs.modal', function (event) {
+      const button = event.relatedTarget;
+      const actionType = button.getAttribute('data-action-type');
+      const submitBtn = modal.querySelector('.category-submit-btn');
+
+      document.getElementById('modalCategoryId').value = button.getAttribute('data-category-id');
+      document.getElementById('modalCategoryAction').value = actionType;
+      document.getElementById('modalCategoryName').textContent = button.getAttribute('data-category-name');
+
+      if (actionType === 'increase') {
+        document.getElementById('updateCategoryTitle').textContent = 'Add Dough';
+        submitBtn.textContent = 'Add';
+        submitBtn.className = 'btn category-submit-btn btn-success';
+      } else {
+        document.getElementById('updateCategoryTitle').textContent = 'Reduce Dough';
+        submitBtn.textContent = 'Reduce';
+        submitBtn.className = 'btn category-submit-btn btn-danger';
+      }
+    });
+  });
+</script>
+
+<style>
+  .dough-category-card {
+    transition: transform 0.2s;
+  }
+  .dough-category-card:hover {
+    transform: translateY(-5px);
+  }
+</style>
 
  {% endblock %}
