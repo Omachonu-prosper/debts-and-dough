@@ -353,9 +353,9 @@ body {
 }
 
 /* Dough card allocations toggle on the dashboard */
-.dough-breakdown-toggle i {
+.breakdown-toggle i {
   transition: transform 0.2s ease;
 }
-.dough-breakdown-toggle:not(.collapsed) i {
+.breakdown-toggle:not(.collapsed) i {
   transform: rotate(180deg);
 }

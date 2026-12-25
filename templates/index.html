@@ -1,135 +1,160 @@
 {% extends "page_layout.html" %} {% block main_content %}
 
 <div class="d-flex justify-content-between align-items-center mb-4">
-  <h1 class="h3 mb-0">Welcome, {{user.get('username', '')}}!</h1>
+    <h1 class="h3 mb-0">Welcome, {{user.get('username', '')}}!</h1>
 </div>
 
+<!-- This variable is used for both savings breakdown and the savins goals.
+We set it once so we dont have de define it in two places -->
+{% set savings = user.get('savings', []) %}
+
 <section class="row mb-4 align-items-start">
-  <div class="col-md-4 mb-3">
-    <a href="{{ url_for('debts_page') }}" class="text-decoration-none">
-      <div class="card text-white bg-danger shadow-sm h-100">
-        <div class="card-body">
-          <h5 class="card-title">Debts <i class="fa-solid fa-arrow-up"></i></h5>
-          <p class="card-text fs-4">₦{{user.get('debts_display', '0.00')}}</p>
-        </div>
-      </div>
-    </a>
-  </div>
-
-  <div class="col-md-4 mb-3">
-    <div class="card text-white bg-success shadow-sm h-100">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-start">
-          <a href="{{ url_for('dough_page') }}" class="text-reset text-decoration-none flex-grow-1">
-            <h5 class="card-title">Dough <i class="fa-solid fa-arrow-down"></i></h5>
-            <p class="card-text fs-4 mb-0">₦{{user.get('dough_display', '0.00')}}</p>
-          </a>
-          <button type="button" class="btn btn-sm text-reset border-0 shadow-none dough-breakdown-toggle collapsed"
-                  data-bs-toggle="collapse" data-bs-target="#doughBreakdown"
-                  aria-expanded="false" aria-controls="doughBreakdown" title="Show allocations">
-            <i class="fa-solid fa-chevron-down"></i>
-          </button>
-        </div>
-        <div class="collapse" id="doughBreakdown">
-          <ul class="list-unstyled mb-0 mt-3 pt-2 border-top border-success small">
-            {% for category in dough_categories %}
-              <li class="d-flex justify-content-between py-1">
-                <span>
-                  <i class="fa-solid {% if category.is_default %}fa-wallet{% else %}fa-tag{% endif %} me-2"></i>{{ category.name }}
-                </span>
-                <span class="fw-bold">₦{{ format(category.amount, ',.2f') }}</span>
-              </li>
-            {% endfor %}
-          </ul>
-          {% if dough_categories|length < 2 %}
-            <a href="{{ url_for('dough_page') }}" class="d-block text-reset small mt-2">Create a category to set funds aside</a>
-          {% endif %}
-        </div>
-      </div>
+    <div class="col-md-4 mb-3">
+        <a href="{{ url_for('debts_page') }}" class="text-decoration-none">
+            <div class="card text-white bg-danger shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Debts <i class="fa-solid fa-arrow-up"></i></h5>
+                    <p class="card-text fs-4">₦{{user.get('debts_display', '0.00')}}</p>
+                </div>
+            </div>
+        </a>
     </div>
-  </div>
 
-  <div class="col-md-4 mb-3">
-    <a href="{{ url_for('savings_page') }}" class="text-decoration-none">
-      <div class="card text-white bg-primary shadow-sm h-100">
-        <div class="card-body">
-          <h5 class="card-title">Savings <i class="fa-solid fa-piggy-bank"></i></h5>
-          <p class="card-text fs-4">₦{{user.get('total_savings_display', '0.00')}}</p>
+    <div class="col-md-4 mb-3">
+        <div class="card text-white bg-success shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <a href="{{ url_for('dough_page') }}" class="text-reset text-decoration-none flex-grow-1">
+                        <h5 class="card-title">Dough <i class="fa-solid fa-arrow-down"></i></h5>
+                        <p class="card-text fs-4 mb-0">₦{{user.get('dough_display', '0.00')}}</p>
+                    </a>
+                    <button type="button" class="btn btn-sm text-reset border-0 shadow-none breakdown-toggle collapsed"
+                                          data-bs-toggle="collapse" data-bs-target="#doughBreakdown"
+                                                                    aria-expanded="false" aria-controls="doughBreakdown" title="Show allocations">
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </button>
+                </div>
+                <div class="collapse" id="doughBreakdown">
+                    <ul class="list-unstyled mb-0 mt-3 pt-2 border-top border-success small">
+                        {% for category in dough_categories %}
+                        <li class="d-flex justify-content-between py-1">
+                            <span>
+                                <i class="fa-solid {% if category.is_default %}fa-wallet{% else %}fa-tag{% endif %} me-2"></i>{{ category.name }}
+                            </span>
+                            <span class="fw-bold">₦{{ format(category.amount, ',.2f') }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% if dough_categories|length < 2 %}
+                    <a href="{{ url_for('dough_page') }}" class="d-block text-reset small mt-2">Create a category to set funds aside</a>
+                    {% endif %}
+                </div>
+            </div>
         </div>
-      </div>
-    </a>
-  </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="card text-white bg-primary shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <a href="{{ url_for('savings_page') }}" class="text-reset text-decoration-none flex-grow-1">
+                        <h5 class="card-title">Savings <i class="fa-solid  fa-piggy-bank"></i></h5>
+                        <p class="card-text fs-4 mb-0">₦{{user.get('total_savings_display', '0.00')}}</p>
+                    </a>
+                    <button type="button" class="btn btn-sm text-reset border-0 shadow-none breakdown-toggle collapsed"
+                                          data-bs-toggle="collapse" data-bs-target="#savingsBreakdown"
+                                                                    aria-expanded="false" aria-controls="savingsBreakdown" title="Show allocations">
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </button>
+                </div>
+                <div class="collapse" id="savingsBreakdown">
+                    <ul class="list-unstyled mb-0 mt-3 pt-2 border-top border-success small">
+                        {% for goal in savings %}
+                        <li class="d-flex justify-content-between py-1">
+                            <span>
+                                <i class="fa-solid fa-wallet me-2"></i>{{ goal.name }}
+                            </span>
+                            <span class="fw-bold">₦{{ goal.current_amount_display }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% if savings|length < 2 %}
+                    <a href="{{ url_for('savings_page') }}" class="d-block text-reset small mt-2">Create a savings goal</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
 </section>
 
 <div class="mt-5">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="h4 mb-0">Individual Savings Goals</h2>
-    <a href="{{ url_for('savings_page') }}" class="btn btn-sm btn-outline-primary">Manage Savings</a>
-  </div>
-
-  <div class="row">
-    {% set savings = user.get('savings', []) %}
-    {% if not savings %}
-    <div class="col-12">
-      <div class="card shadow-sm border-0 bg-light py-5">
-        <div class="card-body text-center">
-          <i class="fa-solid fa-piggy-bank fa-3x text-muted mb-3"></i>
-          <p class="text-muted mb-0">No savings goals created yet.</p>
-          <a href="{{ url_for('savings_page') }}" class="btn btn-primary mt-3">Create First Goal</a>
-        </div>
-      </div>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h4 mb-0">Individual Savings Goals</h2>
+        <a href="{{ url_for('savings_page') }}" class="btn btn-sm btn-outline-primary">Manage Savings</a>
     </div>
-    {% else %}
-      {% for goal in savings %}
-      <div class="col-md-6 col-lg-4 mb-4">
-        <div class="card shadow-sm h-100 goal-card">
-          <div class="card-body d-flex flex-column">
-            <div class="d-flex justify-content-between align-items-start mb-3">
-              <h5 class="card-title text-primary mb-0 fs-5">{{ goal.name }}</h5>
+
+    <div class="row">
+        {% if not savings %}
+        <div class="col-12">
+            <div class="card shadow-sm border-0 bg-light py-5">
+                <div class="card-body text-center">
+                    <i class="fa-solid fa-piggy-bank fa-3x text-muted mb-3"></i>
+                    <p class="text-muted mb-0">No savings goals created yet.</p>
+                    <a href="{{ url_for('savings_page') }}" class="btn btn-primary mt-3">Create First Goal</a>
+                </div>
             </div>
-            
-            <div class="mb-2">
-              <div class="d-flex justify-content-between mb-1">
-                <span class="text-muted small">Current Savings</span>
-                <span class="text-primary fw-bold">₦{{ goal.current_amount_display }}</span>
-              </div>
-              {% if goal.target_amount > 0 %}
-                {% set progress = (goal.current_amount / goal.target_amount * 100) | round(1) %}
-                {% if progress > 100 %}{% set progress = 100 %}{% endif %}
-                <div class="progress" style="height: 8px;">
-                  <div class="progress-bar bg-success" role="progressbar" style="width: {{ progress }}%" 
-                       aria-valuenow="{{ progress }}" aria-valuemin="0" aria-valuemax="100"></div>
-                </div>
-                <div class="d-flex justify-content-between mt-1">
-                  <span class="text-muted smallest">{{ progress }}% complete</span>
-                  <span class="text-muted smallest">Target: ₦{{ format(goal.target_amount, ',.2f') }}</span>
-                </div>
-              {% else %}
-                <div class="progress" style="height: 8px;">
-                  <div class="progress-bar bg-info" role="progressbar" style="width: 100%" 
-                       aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
-                </div>
-                <p class="text-muted smallest mt-1">No target set</p>
-              {% endif %}
-            </div>
-          </div>
         </div>
-      </div>
-      {% endfor %}
-    {% endif %}
-  </div>
+        {% else %}
+        {% for goal in savings %}
+        <div class="col-md-6 col-lg-4 mb-4">
+            <div class="card shadow-sm h-100 goal-card">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <h5 class="card-title text-primary mb-0 fs-5">{{ goal.name }}</h5>
+                    </div>
+
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted small">Current Savings</span>
+                            <span class="text-primary fw-bold">₦{{ goal.current_amount_display }}</span>
+                        </div>
+                        {% if goal.target_amount > 0 %}
+                        {% set progress = (goal.current_amount / goal.target_amount * 100) | round(1) %}
+                        {% if progress > 100 %}{% set progress = 100 %}{% endif %}
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-success" role="progressbar" style="width: {{ progress }}%" 
+                                                                                    aria-valuenow="{{ progress }}" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-1">
+                            <span class="text-muted smallest">{{ progress }}% complete</span>
+                            <span class="text-muted smallest">Target: ₦{{ format(goal.target_amount, ',.2f') }}</span>
+                        </div>
+                        {% else %}
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-info" role="progressbar" style="width: 100%" 
+                                                                                 aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                        <p class="text-muted smallest mt-1">No target set</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% endif %}
+    </div>
 </div>
 
 <style>
-  .smallest {
+.smallest {
     font-size: 0.7rem;
-  }
+}
   .goal-card {
-    transition: transform 0.2s;
-    border: 1px solid rgba(0,0,0,0.05);
+      transition: transform 0.2s;
+      border: 1px solid rgba(0,0,0,0.05);
   }
   .goal-card:hover {
-    transform: translateY(-3px);
+      transform: translateY(-3px);
   }
 </style>
 
